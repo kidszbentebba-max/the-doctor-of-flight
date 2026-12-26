@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>the Doctor of Flight</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    touch-action: none;
+  }
+  #gameCanvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD العلوي */
+  #hud {
+    position: fixed; top: 14px; left: 14px; right: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none; z-index: 10; gap: 10px;
+  }
+  .hud-group { display: flex; align-items: center; gap: 8px; pointer-events: auto; flex-wrap: wrap; }
+  .pill {
+    background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(10px);
+    color: #fff; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 14px;
+    display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  }
+  button.icon-btn, button.action-btn {
+    background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(10px);
+    color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: transform 0.12s ease, background 0.15s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+  }
+  button.icon-btn:hover, button.action-btn:hover { background: rgba(30, 41, 59, 0.92); transform: translateY(-1px); }
+  button.icon-btn:active, button.action-btn:active { transform: scale(0.97); }
+  button.active-toggle { background: linear-gradient(135deg, #10b981, #059669); border-color: #6ee7b7; color: #fff; }
+
+  /* شريط الحالة / الطقس / الكومبو */
+  #statusBanner {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+    z-index: 10; pointer-events: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center;
+  }
+  .badge-soft {
+    background: rgba(15, 23, 42, 0.68); color: #f8fafc; border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; backdrop-filter: blur(8px);
+  }
+  .combo-hot { background: linear-gradient(135deg, #f97316, #ec4899); border-color: #fbcfe8; }
+
+  /* القائمة الجانبية / النوافذ المنبثقة */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; z-index: 30; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(560px, 100%); max-height: 86vh; overflow-y: auto;
+    background: rgba(15, 23, 42, 0.95); color: #f8fafc;
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 20px;
+    padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
+  .modal-title { font-size: 18px; font-weight: 800; margin: 0; }
+  .close-btn { background: rgba(255,255,255,0.1); color: #fff; border: none; border-radius: 10px; width: 32px; height: 32px; cursor: pointer; font-weight: 800; }
+
+  .section-box { background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  .section-label { font-size: 13px; font-weight: 800; color: #93c5fd; margin-bottom: 8px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .choice-btn {
+    background: rgba(15, 23, 42, 0.8); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 9px 10px; text-align: right; cursor: pointer; font-size: 12px; font-weight: 700;
+  }
+  .choice-btn.selected { border-color: #38bdf8; background: rgba(14, 165, 233, 0.22); color: #fff; }
+  .choice-sub { font-size: 11px; color: #94a3b8; font-weight: 500; margin-top: 3px; display: block; }
+
+  /* كتاب الإنجازات ثلاثي الأبعاد */
+  .flipbook-stage {
+    perspective: 1400px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .book-3d {
+    width: min(360px, 100%); min-height: 250px;
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    border: 2px solid #f59e0b; border-radius: 16px; padding: 18px;
+    box-shadow: -10px 14px 30px rgba(0,0,0,0.5), inset 0 0 25px rgba(245, 158, 11, 0.12);
+    transform-style: preserve-3d; transition: transform 0.35s ease;
+  }
+  .book-3d.flipping { transform: rotateY(-12deg) scale(0.98); }
+  .ach-item { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.05); margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.08); }
+  .ach-unlocked { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); }
+
+  /* شاشة البداية والنهاية */
+  #overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at top, rgba(30, 41, 59, 0.55), rgba(2, 6, 23, 0.85));
+    padding: 16px;
+  }
+  #overlay.hidden { display: none; }
+  .hero-card {
+    width: min(460px, 100%); background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 24px; padding: 24px;
+    text-align: center; color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+  }
+  .hero-title { font-size: 26px; font-weight: 900; margin: 0 0 6px; letter-spacing: 0.3px; }
+  .hero-sub { font-size: 13px; color: #cbd5e1; margin: 0 0 18px; line-height: 1.6; }
+  .primary-play-btn {
+    width: 100%; padding: 13px 18px; border-radius: 14px; border: none;
+    background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff;
+    font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 10px 25px rgba(37, 99, 235, 0.45);
+  }
+  .primary-play-btn:hover { filter: brightness(1.08); }
+
+  input.field-input {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(2, 6, 23, 0.7); color: #fff; font-size: 13px; margin-bottom: 8px;
+  }
+  .small-note { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    z-index: 50; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD العلوي -->
+<div id="hud">
+  <div class="hud-group">
+    <div class="pill">🏆 <span id="scoreVal">0</span></div>
+    <div class="pill">💰 <span id="coinsVal">0</span></div>
+    <div class="pill">⭐ <span id="bestClimateVal">0</span></div>
+  </div>
+  <div class="hud-group">
+    <button class="icon-btn" id="accountBtn" title="حساب البريد الإلكتروني">👤 <span id="accountLabel">الحساب</span></button>
+    <button class="icon-btn" id="shopBtn" title="المتجر">🛒 المتجر</button>
+    <button class="icon-btn" id="roomsBtn" title="الغرف أونلاين">🌐 الغرف</button>
+    <button class="icon-btn" id="missionsBtn" title="المهام اليومية">📋 المهام</button>
+    <button class="icon-btn" id="bookBtn" title="كتاب الإنجازات ثلاثي الأبعاد">📖 الإنجازات</button>
+    <button class="icon-btn" id="menuBtn" title="الإعدادات والمناخات والشخصيات">⋮</button>
+  </div>
+</div>
+
+<!-- شارة المناخ والطقس والكومبو -->
+<div id="statusBanner">
+  <span class="badge-soft" id="climateBadge">🌅 غروب نيوني</span>
+  <span class="badge-soft" id="weatherBadge">🌤️ نسيم الغروب</span>
+  <span class="badge-soft" id="shieldBadge" style="display:none; background:rgba(16,185,129,0.85);">🛡️ درع نشط</span>
+  <span class="badge-soft" id="comboBadge" style="display:none;">🔥 x1</span>
+</div>
+
+<!-- شاشة البداية / النهاية -->
+<div id="overlay" class="hidden">
+  <div class="hero-card">
+    <h1 class="hero-title" id="overlayTitle">the Doctor of Flight</h1>
+    <p class="hero-sub" id="overlaySub">
+      اضغط أو المس أو اضغط <b>Space</b> لإطلاق الحبل والتأرجح بين الأعمدة وتسلّق القمم، واجمع النجوم والعملات!
+    </p>
+    <div class="section-box" id="gameOverStats" style="display:none; text-align:right;">
+      <div>النتيجة الحالية: <b id="finalScore">0</b></div>
+      <div>أفضل نتيجة في هذا المناخ: <b id="finalClimateBest">0</b></div>
+      <div>العملات المكتسبة: <b id="finalCoinsEarned">0</b></div>
+    </div>
+    <button class="primary-play-btn" id="playBtn">ابدأ اللعب الآن</button>
+  </div>
+</div>
+
+<!-- نافذة الإعدادات / المناخات / الشخصيات / الصوت -->
+<div class="modal-backdrop" id="menuModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">الإعدادات والمناخات والشخصيات</h3>
+      <button class="close-btn" data-close="menuModal">✕</button>
+    </div>
+
+    <div class="section-box">
+      <div class="section-label">المناخات الخمسة الفريدة (وأعلى نتيجة لكل مناخ)</div>
+      <div class="grid-2" id="climateList"></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-label">الشخصيات الخمس وقدراتها الخاصة</div>
+      <div class="grid-2" id="characterList"></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-label">التحكم بالصوت</div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button class="action-btn" id="muteBtn">🔊 الصوت مفعل</button>
+        <input type="range" id="volumeSlider" min="0" max="100" value="70" style="flex:1;" />
+        <span id="volumeLabel" style="font-size:12px; font-weight:700;">70%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة المتجر -->
+<div class="modal-backdrop" id="shopModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">🛒 متجر العملات والعناصر المساعدة</h3>
+      <button class="close-btn" data-close="shopModal">✕</button>
+    </div>
+    <p class="small-note" style="margin-bottom:10px;">رصيدك الحالي: <b id="shopCoinsDisplay">0</b> عملة. يمكنك شراء العناصر وتفعيلها أثناء الجولة.</p>
+    <div id="shopItemsContainer"></div>
+  </div>
+</div>
+
+<!-- نافذة الغرف أونلاين -->
+<div class="modal-backdrop" id="roomsModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">🌐 الغرف عبر الإنترنت</h3>
+      <button class="close-btn" data-close="roomsModal">✕</button>
+    </div>
+    <div class="section-box">
+      <div class="section-label">إنشاء أو الانضمام إلى غرفة</div>
+      <input class="field-input" id="roomPlayerName" placeholder="اسم اللاعب (مثال: فارس)" />
+      <input class="field-input" id="roomCodeInput" placeholder="كود الغرفة (مثال: SKY123 أو اتركه لتوليد كود)" />
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="action-btn" id="createRoomBtn">إنشاء غرفة</button>
+        <button class="action-btn" id="joinRoomBtn">انضمام للغرفة</button>
+        <button class="action-btn" id="leaveRoomBtn" style="display:none;">مغادرة الغرفة</button>
+      </div>
+      <p class="small-note" id="roomStatusText" style="margin-top:8px;">غير متصل بغرفة حالياً — اللعب الفردي متاح دائماً.</p>
+    </div>
+    <div class="section-box">
+      <div class="section-label">اللاعبون في الغرفة</div>
+      <div id="roomPlayersList" class="small-note">لا يوجد لاعبون متصلون في غرفة حالياً.</div>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة المهام اليومية -->
+<div class="modal-backdrop" id="missionsModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">📋 المهام اليومية</h3>
+      <button class="close-btn" data-close="missionsModal">✕</button>
+    </div>
+    <div id="missionsList"></div>
+  </div>
+</div>
+
+<!-- نافذة كتاب الإنجازات ثلاثي الأبعاد -->
+<div class="modal-backdrop" id="bookModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">📖 كتاب الإنجازات ثلاثي الأبعاد</h3>
+      <button class="close-btn" data-close="bookModal">✕</button>
+    </div>
+    <div id="bookLockedBox" class="section-box" style="text-align:center;">
+      <p style="margin:0 0 8px; font-weight:700;">🔒 الكتاب مقفل حتى تحقيق إنجازك الأول.</p>
+      <p class="small-note">حقق نقطة أو اجمع نجوماً لفتح الصفحات واستعراض إنجازاتك.</p>
+    </div>
+    <div id="bookUnlockedBox" class="flipbook-stage" style="display:none;">
+      <div class="book-3d" id="book3dCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <b id="bookPageTitle">صفحة 1</b>
+          <span class="small-note" id="bookPageCounter">1 / 10</span>
+        </div>
+        <div id="bookPageContent"></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+        <button class="action-btn" id="bookPrevBtn">→ الصفحة السابقة</button>
+        <button class="action-btn" id="bookNextBtn">الصفحة التالية ←</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة تسجيل الدخول بالبريد الإلكتروني عبر Firebase Auth -->
+<div class="modal-backdrop" id="accountModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">👤 تسجيل الدخول بالبريد الإلكتروني</h3>
+      <button class="close-btn" data-close="accountModal">✕</button>
+    </div>
+    <div id="loggedOutView">
+      <p class="small-note" style="margin-bottom:10px;">
+        أدخل بريدك الإلكتروني لإرسال رابط/رمز التحقق عبر <b>Firebase Authentication</b>. (قد تصل الرسالة أحياناً إلى مجلد الرسائل غير المرغوب فيها / Spam).
+      </p>
+      <input class="field-input" type="email" id="authEmailInput" placeholder="name@example.com" />
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="action-btn" id="sendCodeBtn">إرسال رمز التحقق</button>
+      </div>
+      <p class="small-note" id="authStatusMsg" style="margin-top:10px;"></p>
+    </div>
+    <div id="loggedInView" style="display:none;">
+      <p style="font-weight:700; margin-top:0;">تم تسجيل الدخول بنجاح:</p>
+      <p id="currentUserEmail" class="small-note" style="font-size:13px; color:#6ee7b7;"></p>
+      <button class="action-btn" id="logoutBtn">تسجيل الخروج</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastBox"></div>
+
+<!-- Firebase SDK (ES Module) -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getAuth,
+    onAuthStateChanged,
+    sendSignInLinkToEmail,
+    isSignInWithEmailLink,
+    signInWithEmailLink,
+    signOut
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import {
+    getFirestore,
+    doc,
+    setDoc,
+    getDoc,
+    onSnapshot,
+    serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "",
+    authDomain: "",
+    projectId: "",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  };
+
+  const hasFirebaseConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+  let fbAuth = null;
+  let fbDb = null;
+  let roomUnsub = null;
+  let currentRoomId = null;
+
+  if (hasFirebaseConfig) {
+    try {
+      const app = initializeApp(firebaseConfig);
+      fbAuth = getAuth(app);
+      fbDb = getFirestore(app);
+
+      onAuthStateChanged(fbAuth, (user) => {
+        window.GameBridge?.onAuthChanged(user ? user.email : null);
+      });
+
+      if (isSignInWithEmailLink(fbAuth, window.location.href)) {
+        const savedEmail = window.localStorage.getItem("doctorOfFlightEmailForSignIn") || window.prompt("يرجى تأكيد بريدك الإلكتروني لإكمال الدخول:");
+        if (savedEmail) {
+          signInWithEmailLink(fbAuth, savedEmail, window.location.href)
+            .then((result) => {
+              window.localStorage.removeItem("doctorOfFlightEmailForSignIn");
+              window.history.replaceState({}, document.title, window.location.pathname);
+              window.GameBridge?.onAuthChanged(result.user.email);
+              window.GameBridge?.showToast("تم التحقق من البريد وتسجيل الدخول بنجاح!");
+            })
+            .catch(() => {
+              window.GameBridge?.showToast("تعذر إكمال التحقق من الرابط.");
+            });
+        }
+      }
+    } catch (e) {
+      console.warn("Firebase init skipped:", e);
+    }
+  }
+
+  window.FirebaseBridge = {
+    async sendVerification(email) {
+      if (hasFirebaseConfig && fbAuth) {
+        const actionCodeSettings = {
+          url: window.location.href,
+          handleCodeInApp: true
+        };
+        await sendSignInLinkToEmail(fbAuth, email, actionCodeSettings);
+        window.localStorage.setItem("doctorOfFlightEmailForSignIn", email);
+        return { mode: "firebase", message: "تم إرسال رابط/رمز التحقق إلى بريدك الإلكتروني. تفقد صندوق الوارد أو مجلد Spam." };
+      }
+      throw new Error("لم يتم إعداد Firebase Authentication بعد. أضف بيانات مشروع Firebase لتفعيل تسجيل الدخول.");
+    },
+    async logout() {
+      if (hasFirebaseConfig && fbAuth) {
+        await signOut(fbAuth);
+      }
+      window.GameBridge?.onAuthChanged(null);
+    },
+    async joinOrCreateRoom(roomCode, playerName, score) {
+      const code = (roomCode || ("ROOM" + Math.floor(1000 + Math.random() * 9000))).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      currentRoomId = code;
+
+      if (hasFirebaseConfig && fbDb) {
+        const roomRef = doc(fbDb, "doctorOfFlightRooms", code);
+        const snap = await getDoc(roomRef);
+        const players = snap.exists() && snap.data().players ? snap.data().players : {};
+        const pid = "p_" + (fbAuth?.currentUser?.uid || playerName.replace(/\s+/g, "_"));
+        players[pid] = { name: playerName, score: score || 0, updatedAt: Date.now() };
+        await setDoc(roomRef, { code, players, updatedAt: serverTimestamp() }, { merge: true });
+
+        roomUnsub = onSnapshot(roomRef, (docSnap) => {
+          if (docSnap.exists()) {
+            const pMap = docSnap.data().players || {};
+            window.GameBridge?.onRoomPlayersUpdated(code, Object.values(pMap));
+          }
+        });
+        return { code, online: true };
+      }
+
+      window.GameBridge?.onRoomPlayersUpdated(code, [
+        { name: playerName, score: score || 0 },
+        { name: "صديق (محلي)", score: Math.max(0, (score || 0) - 2) }
+      ]);
+      return { code, online: false };
+    },
+    async syncScore(playerName, score) {
+      if (!currentRoomId || !hasFirebaseConfig || !fbDb) return;
+      try {
+        const roomRef = doc(fbDb, "doctorOfFlightRooms", currentRoomId);
+        const snap = await getDoc(roomRef);
+        const players = snap.exists() && snap.data().players ? snap.data().players : {};
+        const pid = "p_" + (fbAuth?.currentUser?.uid || playerName.replace(/\s+/g, "_"));
+        players[pid] = { name: playerName, score, updatedAt: Date.now() };
+        await setDoc(roomRef, { players, updatedAt: serverTimestamp() }, { merge: true });
+      } catch (_) {}
+    },
+    leaveRoom() {
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      currentRoomId = null;
+    }
+  };
+</script>
+
+<!-- مكتبة Three.js -->
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. المهام اليومية
+  // =========================================================================
+  const DAILY_MISSIONS = [
+    { id: "m1", title: "اجمع 10 نجوم", type: "stars", target: 10, reward: 50 },
+    { id: "m2", title: "حقق نتيجة 15 نقطة في جولة واحدة", type: "score", target: 15, reward: 75 },
+    { id: "m3", title: "اجمع 20 عملة في أي مناخ", type: "coins", target: 20, reward: 60 },
+    { id: "m4", title: "تسلّق وارتقِ على الأعمدة 8 مرات", type: "climbs", target: 8, reward: 65 }
+  ];
+
+  // =========================================================================
+  // 2. المناخات الخمسة الفريدة والشخصيات الخمس وعناصر المتجر
+  // =========================================================================
+  const CLIMATES = [
+    { id: 0, name: "غروب نيوني", icon: "🌅", skyTop: 0x3b1d5e, skyBottom: 0xf97316, fog: 0x4c1d95, weather: "نسيم الغروب الدافئ" },
+    { id: 1, name: "ليل سايبر", icon: "🌃", skyTop: 0x050816, skyBottom: 0x0f172a, fog: 0x090d24, weather: "ومضات نيون عالية" },
+    { id: 2, name: "الصحراء الذهبية", icon: "🏜️", skyTop: 0xd97706, skyBottom: 0xfde68a, fog: 0xeab308, weather: "عاصفة رملية ذهبية" },
+    { id: 3, name: "الأدغال الخضراء", icon: "🌿", skyTop: 0x065f46, skyBottom: 0x34d399, fog: 0x047857, weather: "رذاذ استوائي لطيف" },
+    { id: 4, name: "القطب المتجمد", icon: "❄️", skyTop: 0x0c4a6e, skyBottom: 0xe0f2fe, fog: 0x7dd3fc, weather: "هبات رياح جليدية" }
+  ];
+
+  const CHARACTERS = [
+    { id: "c0", name: "مكعب الريشة", color: 0x38bdf8, abilityName: "جاذبية أخف", abilityDesc: "انخفاض الجاذبية بنسبة 15% لتأرجح أهدأ." },
+    { id: "c1", name: "مكعب البرق", color: 0xfbbf24, abilityName: "سرعة انطلاق", abilityDesc: "دفعة أسرع عند القفز وإطلاق الحبل." },
+    { id: "c2", name: "مكعب المغناطيس", color: 0xa855f7, abilityName: "جذب النجوم والعملات", abilityDesc: "مدى جذب تلقائي أوسع للنجوم والعملات." },
+    { id: "c3", name: "مكعب الدرع", color: 0x10b981, abilityName: "حماية بداية الجولة", abilityDesc: "يبدأ الجولة بدرع يحميه من سقوط واحد." },
+    { id: "c4", name: "مكعب الثراء", color: 0xf43f5e, abilityName: "مضاعف عملات", abilityDesc: "احصل على عملات إضافية من المهام والجمع." }
+  ];
+
+  const SHOP_ITEMS = [
+    { id: "shield", name: "درع الحماية", price: 40, desc: "يحمي من سقوط واحد في الجولة الحالية.", icon: "🛡️" },
+    { id: "magnet", name: "مغناطيس النجوم", price: 50, desc: "يجذب النجوم والعملات القريبة لمدة 12 ثانية.", icon: "🧲" },
+    { id: "boost", name: "قفزة صاروخية", price: 60, desc: "يدفعك للأمام والأعلى بقوة عند التفعيل.", icon: "🚀" },
+    { id: "slowmo", name: "تباطؤ الزمن", price: 45, desc: "يبطئ سرعة السقوط قليلاً لمدة 8 ثوانٍ.", icon: "⏳" }
+  ];
+
+  // =========================================================================
+  // 3. حالة اللعبة والحفظ المحلي (localStorage)
+  // =========================================================================
+  const STORAGE_KEY = "theDoctorOfFlight_v1";
+  const defaultSave = {
+    coins: 100,
+    climateId: 0,
+    charId: "c0",
+    muted: false,
+    volume: 0.7,
+    userEmail: null,
+    bestPerClimate: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 },
+    inventory: { shield: 0, magnet: 0, boost: 0, slowmo: 0 },
+    missionProgress: { m1: 0, m2: 0, m3: 0, m4: 0 },
+    claimedMissions: {},
+    bookUnlocked: false,
+    bookPage: 0,
+    customPages: [
+      "مرحباً بك في كتاب الإنجازات ثلاثي الأبعاد لـ the Doctor of Flight! هنا تُسجل إنجازاتك ورحلتك عبر المناخات الخمسة.",
+      "نصيحة التسلق: عند لمس جانب العمود يمكنك الصعود بسلاسة وتجاوز حافة القمة أو الانطلاق للعمود التالي."
+    ]
+  };
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(defaultSave);
+      const parsed = JSON.parse(raw);
+      return {
+        ...structuredClone(defaultSave),
+        ...parsed,
+        bestPerClimate: { ...defaultSave.bestPerClimate, ...(parsed.bestPerClimate || {}) },
+        inventory: { ...defaultSave.inventory, ...(parsed.inventory || {}) },
+        missionProgress: { ...defaultSave.missionProgress, ...(parsed.missionProgress || {}) },
+        claimedMissions: { ...(parsed.claimedMissions || {}) },
+        customPages: Array.isArray(parsed.customPages) && parsed.customPages.length ? parsed.customPages : defaultSave.customPages.slice()
+      };
+    } catch (_) {
+      return structuredClone(defaultSave);
+    }
+  }
+
+  let saveData = loadSave();
+  function persistSave() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (_) {}
+  }
+
+  // =========================================================================
+  // 4. نظام الصوت عبر Web Audio API
+  // =========================================================================
+  let audioCtx = null;
+  function playTone(freq = 440, duration = 0.12, type = "sine", gainVal = 0.12) {
+    if (saveData.muted || saveData.volume <= 0) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(gainVal * saveData.volume, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (_) {}
+  }
+
+  // =========================================================================
+  // 5. مشهد Three.js والمناخات الخمسة الفريدة
+  // =========================================================================
+  const canvas = document.getElementById("gameCanvas");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
+  camera.position.set(0, 7, 17);
+
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 1.1);
+  scene.add(hemiLight);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+  dirLight.position.set(12, 24, 14);
+  scene.add(dirLight);
+
+  const terrainGroup = new THREE.Group();
+  const entitiesGroup = new THREE.Group();
+  const weatherGroup = new THREE.Group();
+  scene.add(terrainGroup, entitiesGroup, weatherGroup);
+
+  const playerMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1.05, 1.05, 1.05),
+    new THREE.MeshStandardMaterial({ color: CHARACTERS[0].color, roughness: 0.35, metalness: 0.15 })
+  );
+  scene.add(playerMesh);
+
+  const ropeLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 5, 0)]),
+    new THREE.LineBasicMaterial({ color: 0xfef08a })
+  );
+  ropeLine.visible = false;
+  scene.add(ropeLine);
+
+  function clearGroup(group) {
+    while (group.children.length > 0) {
+      const obj = group.children[0];
+      group.remove(obj);
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+        else obj.material.dispose();
+      }
+    }
+  }
+
+  function rebuildTerrain(climateId) {
+    clearGroup(terrainGroup);
+    clearGroup(weatherGroup);
+
+    const c = CLIMATES[climateId] || CLIMATES[0];
+    scene.background = new THREE.Color(c.skyTop);
+    scene.fog = new THREE.FogExp2(c.fog, 0.016);
+
+    const count = 26;
+    const spacing = 8.5;
+
+    if (climateId === 0) {
+      const road = new THREE.Mesh(
+        new THREE.BoxGeometry(260, 0.6, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.6 })
+      );
+      road.position.set(100, -10.5, -2);
+      terrainGroup.add(road);
+
+      for (let i = -3; i < count; i++) {
+        const x = i * spacing;
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 0.12, 0.5),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xf97316 : 0xfacc15 })
+        );
+        stripe.position.set(x, -10.15, -2);
+        terrainGroup.add(stripe);
+
+        const h = 8 + ((Math.abs(i * 7) % 14));
+        const tower = new THREE.Mesh(
+          new THREE.BoxGeometry(3.6, h, 3.6),
+          new THREE.MeshStandardMaterial({ color: 0x312e81, emissive: 0x701a75, emissiveIntensity: 0.25 })
+        );
+        tower.position.set(x + 2, -10 + h * 0.5, -11 - (Math.abs(i) % 3) * 3);
+        terrainGroup.add(tower);
+      }
+    } else if (climateId === 1) {
+      for (let i = -2; i < count; i++) {
+        const x = i * spacing;
+        const tiers = 2 + (Math.abs(i) % 2);
+        for (let t = 0; t < tiers; t++) {
+          const w = 4.2 - t * 1.1;
+          const th = 7 + t * 5;
+          const b = new THREE.Mesh(
+            new THREE.BoxGeometry(w, th, w),
+            new THREE.MeshStandardMaterial({
+              color: 0x0f172a,
+              emissive: t === 0 ? 0x06b6d4 : 0xec4899,
+              emissiveIntensity: 0.35,
+              metalness: 0.6
+            })
+          );
+          b.position.set(x, -11 + th * 0.5, -10 - (Math.abs(i) % 2) * 5);
+          terrainGroup.add(b);
+        }
+
+        if (i % 2 === 0) {
+          const bridge = new THREE.Mesh(
+            new THREE.BoxGeometry(spacing * 1.8, 0.35, 1.4),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+          );
+          bridge.position.set(x + spacing * 0.9, -2 + (i % 4), -10);
+          terrainGroup.add(bridge);
+        }
+
+        if (i % 3 === 0) {
+          const laser = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.08, 0.08, 22, 8),
+            new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+          );
+          laser.position.set(x + 3, 2, -13);
+          terrainGroup.add(laser);
+        }
+      }
+      for (let k = 0; k < 14; k++) {
+        const car = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.5, 0.9),
+          new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0x38bdf8 : 0xf472b6 })
+        );
+        car.position.set(k * 12, -3 + (k % 5) * 2.2, -5 - (k % 3) * 2);
+        weatherGroup.add(car);
+      }
+    } else if (climateId === 2) {
+      const sandFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(280, 1.5, 36),
+        new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.9 })
+      );
+      sandFloor.position.set(100, -10.5, -6);
+      terrainGroup.add(sandFloor);
+
+      for (let i = -2; i < count; i++) {
+        const x = i * spacing;
+        const dune = new THREE.Mesh(
+          new THREE.ConeGeometry(5.5, 4.2, 6),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.85 })
+        );
+        dune.position.set(x, -8.2, -9 - (Math.abs(i) % 2) * 4);
+        terrainGroup.add(dune);
+
+        if (i % 5 === 0) {
+          const pyramid = new THREE.Mesh(
+            new THREE.ConeGeometry(6.5, 8.5, 4),
+            new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 })
+          );
+          pyramid.rotation.y = Math.PI / 4;
+          pyramid.position.set(x + 4, -5.8, -14);
+          terrainGroup.add(pyramid);
+        }
+
+        if (i % 4 === 2) {
+          const oasis = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.2, 3.2, 0.25, 16),
+            new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2 })
+          );
+          oasis.position.set(x + 2, -9.6, -4);
+          terrainGroup.add(oasis);
+
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.34, 4.8, 7),
+            new THREE.MeshStandardMaterial({ color: 0x78350f })
+          );
+          trunk.position.set(x + 4.5, -7.4, -4);
+          const fronds = new THREE.Mesh(
+            new THREE.ConeGeometry(2.1, 1.8, 6),
+            new THREE.MeshStandardMaterial({ color: 0x16a34a })
+          );
+          fronds.position.set(x + 4.5, -4.6, -4);
+          terrainGroup.add(trunk, fronds);
+        }
+      }
+
+      for (let g = 0; g < 45; g++) {
+        const speck = new THREE.Mesh(
+          new THREE.BoxGeometry(0.35, 0.12, 0.12),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        speck.position.set((g - 10) * 5, -6 + (g % 11) * 1.4, -2 + (g % 5));
+        weatherGroup.add(speck);
+      }
+    } else if (climateId === 3) {
+      for (let i = -2; i < count; i++) {
+        const x = i * spacing;
+        const hill = new THREE.Mesh(
+          new THREE.SphereGeometry(5.2, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 })
+        );
+        hill.position.set(x, -10.2, -9 - (Math.abs(i) % 2) * 3);
+        terrainGroup.add(hill);
+
+        const treeTrunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.85, 6.5, 8),
+          new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
+        );
+        treeTrunk.position.set(x + 2, -6.8, -11);
+        const canopy = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(3.3, 1),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 })
+        );
+        canopy.position.set(x + 2, -2.8, -11);
+        terrainGroup.add(treeTrunk, canopy);
+
+        if (i % 4 === 1) {
+          const arch = new THREE.Mesh(
+            new THREE.TorusGeometry(3.2, 0.55, 8, 18, Math.PI),
+            new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 })
+          );
+          arch.position.set(x + 3.5, -7.5, -5.5);
+          terrainGroup.add(arch);
+        }
+      }
+    } else {
+      for (let i = -2; i < count; i++) {
+        const x = i * spacing;
+        const icePeak = new THREE.Mesh(
+          new THREE.ConeGeometry(4.8, 9.5, 5),
+          new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.35 })
+        );
+        icePeak.position.set(x, -5.5, -11 - (Math.abs(i) % 2) * 3);
+        const snowCap = new THREE.Mesh(
+          new THREE.ConeGeometry(2.1, 3.2, 5),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 })
+        );
+        snowCap.position.set(x, -0.8, -11 - (Math.abs(i) % 2) * 3);
+        terrainGroup.add(icePeak, snowCap);
+
+        if (i % 5 === 2) {
+          const igloo = new THREE.Mesh(
+            new THREE.SphereGeometry(2.4, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+            new THREE.MeshStandardMaterial({ color: 0xf0f9ff, roughness: 0.4 })
+          );
+          igloo.position.set(x + 2, -9.8, -4.5);
+          terrainGroup.add(igloo);
+
+          const bearBody = new THREE.Mesh(
+            new THREE.BoxGeometry(1.7, 1.0, 1.0),
+            new THREE.MeshStandardMaterial({ color: 0xffffff })
+          );
+          bearBody.position.set(x + 5.2, -9.1, -4.2);
+          const bearHead = new THREE.Mesh(
+            new THREE.BoxGeometry(0.75, 0.75, 0.85),
+            new THREE.MeshStandardMaterial({ color: 0xffffff })
+          );
+          bearHead.position.set(x + 6.1, -8.7, -4.2);
+          terrainGroup.add(bearBody, bearHead);
+        }
+      }
+
+      for (let s = 0; s < 55; s++) {
+        const flake = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.22, 0.22),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        flake.position.set((s - 12) * 4.5, -8 + (s % 14) * 1.5, -2 + (s % 5));
+        weatherGroup.add(flake);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 6. أعمدة التأرجح والنجوم والعملات وفيزياء التسلق
+  // =========================================================================
+  let poles = [];
+  let collectibles = [];
+
+  function spawnWorldEntities() {
+    clearGroup(entitiesGroup);
+    poles = [];
+    collectibles = [];
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.3 });
+    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.45 });
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.35 });
+
+    for (let i = 0; i < 45; i++) {
+      const px = i * 9.5;
+      const py = -1.5 + Math.sin(i * 0.7) * 2.2 + (i % 3) * 0.6;
+      const poleHeight = 14;
+      const poleRadius = 0.55;
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(poleRadius, poleRadius, poleHeight, 12), poleMat);
+      pole.position.set(px, py - poleHeight * 0.5 + 1.5, 0);
+      entitiesGroup.add(pole);
+
+      if (saveData.climateId === 4) {
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(poleRadius * 1.15, poleRadius * 1.25, 0.45, 12), snowCapMat);
+        cap.position.set(px, py + 1.65, 0);
+        entitiesGroup.add(cap);
+      }
+
+      poles.push({
+        x: px,
+        topY: py + 1.5,
+        radius: poleRadius,
+        scored: i === 0
+      });
+
+      if (i > 0) {
+        const isCoin = i % 2 === 1;
+        const item = new THREE.Mesh(
+          isCoin ? new THREE.CylinderGeometry(0.55, 0.55, 0.22, 14) : new THREE.OctahedronGeometry(0.6, 0),
+          isCoin ? coinMat : starMat
+        );
+        if (isCoin) item.rotation.x = Math.PI / 2;
+        item.position.set(px - 4.75, py + 2.6 + ((i % 3) - 1) * 1.1, 0);
+        entitiesGroup.add(item);
+        collectibles.push({ mesh: item, isCoin, collected: false });
+      }
+    }
+  }
+
+  const state = {
+    mode: "menu",
+    score: 0,
+    runCoins: 0,
+    combo: 0,
+    hasShield: false,
+    magnetTimer: 0,
+    slowmoTimer: 0,
+    weatherTimer: 0,
+    windForce: 0,
+    player: {
+      x: 0,
+      y: 3.5,
+      vx: 0,
+      vy: 0,
+      state: "air",
+      anchorX: 0,
+      anchorY: 0,
+      ropeLen: 5.5,
+      angle: 0,
+      angVel: 0,
+      climbingPole: null,
+      climbCooldown: 0
+    }
+  };
+
+  function applyCharacterAppearance() {
+    const ch = CHARACTERS.find(c => c.id === saveData.charId) || CHARACTERS[0];
+    playerMesh.material.color.setHex(ch.color);
+  }
+
+  function startNewRun() {
+    const ch = CHARACTERS.find(c => c.id === saveData.charId) || CHARACTERS[0];
+    state.mode = "playing";
+    state.score = 0;
+    state.runCoins = 0;
+    state.combo = 0;
+    state.hasShield = (ch.id === "c3") || (saveData.inventory.shield > 0);
+    if (saveData.inventory.shield > 0 && ch.id !== "c3") {
+      saveData.inventory.shield -= 1;
+      persistSave();
+    }
+    state.magnetTimer = 0;
+    state.slowmoTimer = 0;
+    state.weatherTimer = 0;
+    state.windForce = 0;
+
+    state.player = {
+      x: 0,
+      y: 3.2,
+      vx: 4.5,
+      vy: 2.0,
+      state: "air",
+      anchorX: 0,
+      anchorY: 0,
+      ropeLen: 5.5,
+      angle: 0,
+      angVel: 0,
+      climbingPole: null,
+      climbCooldown: 0
+    };
+
+    playerMesh.position.set(0, 3.2, 0);
+    ropeLine.visible = false;
+    spawnWorldEntities();
+    document.getElementById("overlay").classList.add("hidden");
+    document.getElementById("gameOverStats").style.display = "none";
+    updateHud();
+    playTone(520, 0.14, "triangle", 0.14);
+  }
+
+  function triggerGameOver() {
+    if (state.hasShield) {
+      state.hasShield = false;
+      state.player.vy = 11.5;
+      state.player.vx = Math.max(state.player.vx, 6.5);
+      state.player.state = "air";
+      state.player.climbCooldown = 0.35;
+      ropeLine.visible = false;
+      showToast("🛡️ أنقذك الدرع من السقوط!");
+      playTone(660, 0.18, "sine", 0.15);
+      updateHud();
+      return;
+    }
+
+    state.mode = "gameover";
+    ropeLine.visible = false;
+
+    const cid = saveData.climateId;
+    if (state.score > (saveData.bestPerClimate[cid] || 0)) {
+      saveData.bestPerClimate[cid] = state.score;
+    }
+    if (state.score > 0 && !saveData.bookUnlocked) {
+      saveData.bookUnlocked = true;
+    }
+
+    updateMissionProgress("score", state.score, true);
+    persistSave();
+    renderAllPanels();
+    updateHud();
+
+    document.getElementById("overlayTitle").textContent = "the Doctor of Flight";
+    document.getElementById("overlaySub").textContent = "انتهت الجولة! اضغط للبدء من جديد وتسلّق القمم.";
+    document.getElementById("finalScore").textContent = String(state.score);
+    document.getElementById("finalClimateBest").textContent = String(saveData.bestPerClimate[cid] || 0);
+    document.getElementById("finalCoinsEarned").textContent = String(state.runCoins);
+    document.getElementById("gameOverStats").style.display = "block";
+    document.getElementById("playBtn").textContent = "العب مرة أخرى";
+    document.getElementById("overlay").classList.remove("hidden");
+    playTone(190, 0.25, "sawtooth", 0.14);
+  }
+
+  function findNearestPoleAhead() {
+    let best = null;
+    let bestDist = Infinity;
+    for (const p of poles) {
+      const dx = p.x - state.player.x;
+      if (dx > -0.6 && dx < 14.5) {
+        const dist = Math.hypot(dx, p.topY - state.player.y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = p;
+        }
+      }
+    }
+    return best;
+  }
+
+  function attachOrJumpAction() {
+    if (state.mode !== "playing") return;
+    const pl = state.player;
+    const ch = CHARACTERS.find(c => c.id === saveData.charId) || CHARACTERS[0];
+    const speedMult = ch.id === "c1" ? 1.16 : 1.0;
+
+    if (pl.state === "swing") {
+      pl.state = "air";
+      ropeLine.visible = false;
+      pl.vx = Math.max(7.2, pl.vx * 1.15) * speedMult;
+      pl.vy = Math.max(8.6, pl.vy + 4.2) * speedMult;
+      pl.climbCooldown = 0.14;
+      playTone(620 + state.combo * 35, 0.1, "sine", 0.12);
+      return;
+    }
+
+    if (pl.state === "climb") {
+      pl.state = "air";
+      pl.vx = 8.4 * speedMult;
+      pl.vy = 9.6 * speedMult;
+      pl.climbCooldown = 0.22;
+      state.combo += 1;
+      state.score += 1;
+      updateMissionProgress("climbs", 1, false);
+      updateMissionProgress("score", state.score, true);
+      window.FirebaseBridge?.syncScore(document.getElementById("roomPlayerName").value.trim() || "لاعب", state.score);
+      playTone(540 + state.combo * 30, 0.12, "triangle", 0.12);
+      updateHud();
+      return;
+    }
+
+    const target = findNearestPoleAhead();
+    if (target) {
+      const anchorY = target.topY - 0.35;
+      const dx = pl.x - target.x;
+      const dy = pl.y - anchorY;
+      pl.anchorX = target.x;
+      pl.anchorY = anchorY;
+      pl.ropeLen = Math.max(2.6, Math.min(8.5, Math.hypot(dx, dy)));
+      pl.angle = Math.atan2(dx, -dy);
+      pl.angVel = (pl.vx / pl.ropeLen) * 0.85 * speedMult;
+      pl.state = "swing";
+      ropeLine.visible = true;
+
+      if (!target.scored) {
+        target.scored = true;
+        state.combo += 1;
+        const pts = 1 + Math.floor(state.combo / 4);
+        state.score += pts;
+        updateMissionProgress("score", state.score, true);
+        window.FirebaseBridge?.syncScore(document.getElementById("roomPlayerName").value.trim() || "لاعب", state.score);
+        playTone(460 + state.combo * 40, 0.11, "sine", 0.12);
+      }
+      updateHud();
+    } else {
+      pl.vy = Math.max(pl.vy, 6.2);
+      playTone(360, 0.08, "sine", 0.09);
+    }
+  }
+
+  function stepPhysics(rawDt) {
+    const dt = Math.min(rawDt, 0.033);
+    if (state.mode !== "playing") return;
+
+    const pl = state.player;
+    const ch = CHARACTERS.find(c => c.id === saveData.charId) || CHARACTERS[0];
+    const gravityBase = ch.id === "c0" ? 16.5 : 19.5;
+    const gravity = state.slowmoTimer > 0 ? gravityBase * 0.65 : gravityBase;
+
+    if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+    if (state.slowmoTimer > 0) state.slowmoTimer = Math.max(0, state.slowmoTimer - dt);
+    if (pl.climbCooldown > 0) pl.climbCooldown = Math.max(0, pl.climbCooldown - dt);
+
+    state.weatherTimer += dt;
+    if (saveData.climateId === 4) {
+      state.windForce = Math.sin(state.weatherTimer * 1.4) * 2.2;
+    } else if (saveData.climateId === 2) {
+      state.windForce = Math.cos(state.weatherTimer * 2.1) * 1.4;
+    } else {
+      state.windForce = 0;
+    }
+
+    if (pl.state === "swing") {
+      const angAcc = -(gravity / pl.ropeLen) * Math.sin(pl.angle) + (state.windForce * 0.06);
+      pl.angVel = (pl.angVel + angAcc * dt) * 0.996;
+      pl.angle += pl.angVel * dt;
+
+      const nextX = pl.anchorX + Math.sin(pl.angle) * pl.ropeLen;
+      const nextY = pl.anchorY - Math.cos(pl.angle) * pl.ropeLen;
+      pl.vx = (nextX - pl.x) / Math.max(dt, 0.001);
+      pl.vy = (nextY - pl.y) / Math.max(dt, 0.001);
+      pl.x = nextX;
+      pl.y = nextY;
+
+      ropeLine.geometry.setFromPoints([
+        new THREE.Vector3(pl.x, pl.y, 0),
+        new THREE.Vector3(pl.anchorX, pl.anchorY, 0)
+      ]);
+    } else if (pl.state === "climb") {
+      const pole = pl.climbingPole;
+      if (!pole) {
+        pl.state = "air";
+      } else {
+        const climbSpeed = ch.id === "c1" ? 6.8 : 5.5;
+        pl.x = pole.x - (pole.radius + 0.52);
+        pl.y += climbSpeed * dt;
+        pl.vx = 0;
+        pl.vy = climbSpeed;
+
+        if (pl.y >= pole.topY + 0.25) {
+          pl.state = "air";
+          pl.x = pole.x + pole.radius + 0.65;
+          pl.y = pole.topY + 0.85;
+          pl.vx = 6.6;
+          pl.vy = 5.4;
+          pl.climbingPole = null;
+          pl.climbCooldown = 0.25;
+          state.combo += 1;
+          state.score += 1;
+          updateMissionProgress("climbs", 1, false);
+          updateMissionProgress("score", state.score, true);
+          playTone(600, 0.12, "triangle", 0.12);
+          updateHud();
+        }
+      }
+    } else {
+      pl.vx += state.windForce * dt;
+      pl.vy -= gravity * dt;
+      pl.x += pl.vx * dt;
+      pl.y += pl.vy * dt;
+
+      if (pl.climbCooldown <= 0) {
+        for (const p of poles) {
+          const poleBottom = p.topY - 14;
+          const withinVertical = pl.y >= poleBottom && pl.y <= p.topY + 0.2;
+          const distSide = Math.abs(pl.x - p.x);
+          if (withinVertical && distSide <= p.radius + 0.56 && pl.x <= p.x + 0.2) {
+            pl.state = "climb";
+            pl.climbingPole = p;
+            pl.vx = 0;
+            pl.vy = 0;
+            ropeLine.visible = false;
+            playTone(430, 0.09, "sine", 0.1);
+            break;
+          }
+        }
+      }
+    }
+
+    const magnetRadius = (state.magnetTimer > 0 ? 7.5 : (ch.id === "c2" ? 4.2 : 1.5));
+    for (const item of collectibles) {
+      if (item.collected) continue;
+      item.mesh.rotation.y += 2.6 * dt;
+      const dx = pl.x - item.mesh.position.x;
+      const dy = pl.y - item.mesh.position.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < magnetRadius && dist > 0.05) {
+        item.mesh.position.x += (dx / dist) * 11 * dt;
+        item.mesh.position.y += (dy / dist) * 11 * dt;
+      }
+
+      if (dist < 1.35) {
+        item.collected = true;
+        item.mesh.visible = false;
+        if (item.isCoin) {
+          const bonus = ch.id === "c4" ? 2 : 1;
+          state.runCoins += bonus;
+          saveData.coins += bonus;
+          updateMissionProgress("coins", bonus, false);
+          playTone(780, 0.11, "sine", 0.12);
+        } else {
+          state.score += 1;
+          updateMissionProgress("stars", 1, false);
+          updateMissionProgress("score", state.score, true);
+          playTone(880, 0.12, "triangle", 0.12);
+        }
+        if (!saveData.bookUnlocked) saveData.bookUnlocked = true;
+        persistSave();
+        updateHud();
+      }
+    }
+
+    weatherGroup.children.forEach((w, idx) => {
+      if (saveData.climateId === 4) {
+        w.position.y -= 3.5 * dt;
+        w.position.x += state.windForce * 0.4 * dt;
+        if (w.position.y < -10) w.position.y = 10;
+      } else if (saveData.climateId === 2) {
+        w.position.x += 8.5 * dt;
+        if (w.position.x > pl.x + 22) w.position.x = pl.x - 16;
+      } else if (saveData.climateId === 1 && idx < 14) {
+        w.position.x += (idx % 2 === 0 ? 7.0 : -6.0) * dt;
+      }
+    });
+
+    playerMesh.position.set(pl.x, pl.y, 0);
+    playerMesh.rotation.z = pl.state === "swing" ? -pl.angle : -pl.vy * 0.03;
+
+    camera.position.x += ((pl.x + 4.5) - camera.position.x) * Math.min(1, 6.5 * dt);
+    camera.position.y += (Math.max(2.5, pl.y + 2.2) - camera.position.y) * Math.min(1, 4.5 * dt);
+    camera.lookAt(camera.position.x + 1.5, camera.position.y - 1.2, 0);
+
+    if (pl.y < -11.5) {
+      triggerGameOver();
+    }
+  }
+
+  function updateMissionProgress(type, amount, isAbsolute) {
+    DAILY_MISSIONS.forEach(m => {
+      if (m.type !== type) return;
+      const cur = saveData.missionProgress[m.id] || 0;
+      saveData.missionProgress[m.id] = isAbsolute ? Math.max(cur, amount) : (cur + amount);
+    });
+    persistSave();
+  }
+
+  function renderMissions() {
+    const box = document.getElementById("missionsList");
+    box.innerHTML = "";
+    DAILY_MISSIONS.forEach(m => {
+      const prog = Math.min(m.target, saveData.missionProgress[m.id] || 0);
+      const claimed = Boolean(saveData.claimedMissions[m.id]);
+      const completed = prog >= m.target;
+
+      const row = document.createElement("div");
+      row.className = "section-box";
+      row.style.display = "flex";
+      row.style.alignItems = "center";
+      row.style.justifyContent = "space-between";
+      row.style.gap = "10px";
+
+      const info = document.createElement("div");
+      info.innerHTML = `<div style="font-weight:700; font-size:13px;">${m.title}</div><div class="small-note">التقدم: ${prog} / ${m.target} — المكافأة: +${m.reward} عملة</div>`;
+
+      const btn = document.createElement("button");
+      btn.className = "action-btn";
+      if (claimed) {
+        btn.textContent = "تم الاستلام ✓";
+        btn.disabled = true;
+      } else if (completed) {
+        btn.textContent = "استلام المكافأة";
+        btn.classList.add("active-toggle");
+        btn.onclick = () => {
+          saveData.coins += m.reward;
+          saveData.claimedMissions[m.id] = true;
+          persistSave();
+          updateHud();
+          renderMissions();
+          showToast(`حصلت على +${m.reward} عملة!`);
+        };
+      } else {
+        btn.textContent = "قيد التنفيذ";
+        btn.disabled = true;
+      }
+
+      row.appendChild(info);
+      row.appendChild(btn);
+      box.appendChild(row);
+    });
+  }
+
+  function renderShop() {
+    document.getElementById("shopCoinsDisplay").textContent = String(saveData.coins);
+    const wrap = document.getElementById("shopItemsContainer");
+    wrap.innerHTML = "";
+
+    SHOP_ITEMS.forEach(item => {
+      const count = saveData.inventory[item.id] || 0;
+      const card = document.createElement("div");
+      card.className = "section-box";
+      card.style.display = "flex";
+      card.style.alignItems = "center";
+      card.style.justifyContent = "space-between";
+      card.style.gap = "8px";
+
+      const left = document.createElement("div");
+      left.innerHTML = `<div style="font-weight:800; font-size:13px;">${item.icon} ${item.name} (لديك: ${count})</div><div class="small-note">${item.desc} — السعر: ${item.price} عملة</div>`;
+
+      const actions = document.createElement("div");
+      actions.style.display = "flex";
+      actions.style.gap = "6px";
+
+      const buyBtn = document.createElement("button");
+      buyBtn.className = "action-btn";
+      buyBtn.textContent = "شراء";
+      buyBtn.onclick = () => {
+        if (saveData.coins < item.price) {
+          showToast("رصيد العملات غير كافٍ!");
+          return;
+        }
+        saveData.coins -= item.price;
+        saveData.inventory[item.id] = (saveData.inventory[item.id] || 0) + 1;
+        persistSave();
+        updateHud();
+        renderShop();
+        playTone(680, 0.12, "sine", 0.12);
+      };
+
+      const useBtn = document.createElement("button");
+      useBtn.className = "action-btn active-toggle";
+      useBtn.textContent = "تفعيل";
+      useBtn.disabled = count <= 0;
+      useBtn.onclick = () => {
+        if ((saveData.inventory[item.id] || 0) <= 0) return;
+        saveData.inventory[item.id] -= 1;
+        if (item.id === "shield") state.hasShield = true;
+        if (item.id === "magnet") state.magnetTimer = 12;
+        if (item.id === "slowmo") state.slowmoTimer = 8;
+        if (item.id === "boost") {
+          state.player.state = "air";
+          state.player.vx = Math.max(state.player.vx, 12.5);
+          state.player.vy = Math.max(state.player.vy, 11.5);
+          ropeLine.visible = false;
+        }
+        persistSave();
+        updateHud();
+        renderShop();
+        showToast(`تم تفعيل ${item.name}!`);
+      };
+
+      actions.appendChild(buyBtn);
+      actions.appendChild(useBtn);
+      card.appendChild(left);
+      card.appendChild(actions);
+      wrap.appendChild(card);
+    });
+  }
+
+  function getBookPages() {
+    const unlocked = saveData.bookUnlocked;
+    const achPages = [
+      `• النجم الصاعد: حقق أول نقطة أو اجمع نجوماً (${unlocked ? "مفتوح ✓" : "مقفل 🔒"})`,
+      `• سيد المناخات: جرّب التنقل بين المناخات الخمسة الفريدة في اللعبة.`,
+      `• متسلق القمم: استخدم التسلق وتجاوز حواف الأعمدة بسلاسة.`
+    ];
+    return [...achPages, ...saveData.customPages];
+  }
+
+  function renderBook() {
+    const unlocked = saveData.bookUnlocked;
+    document.getElementById("bookLockedBox").style.display = unlocked ? "none" : "block";
+    document.getElementById("bookUnlockedBox").style.display = unlocked ? "flex" : "none";
+    if (!unlocked) return;
+
+    const pages = getBookPages();
+    if (saveData.bookPage >= pages.length) saveData.bookPage = Math.max(0, pages.length - 1);
+    const idx = saveData.bookPage;
+
+    document.getElementById("bookPageTitle").textContent = `صفحة ${idx + 1}`;
+    document.getElementById("bookPageCounter").textContent = `${idx + 1} / ${pages.length}`;
+    document.getElementById("bookPageContent").innerHTML = `<p style="line-height:1.7; font-size:14px; margin:0;">${pages[idx]}</p>`;
+  }
+
+  function renderMenuLists() {
+    const cList = document.getElementById("climateList");
+    cList.innerHTML = "";
+    CLIMATES.forEach(c => {
+      const btn = document.createElement("button");
+      btn.className = "choice-btn" + (saveData.climateId === c.id ? " selected" : "");
+      btn.innerHTML = `${c.icon} ${c.name}<span class="choice-sub">أفضل نتيجة: ${saveData.bestPerClimate[c.id] || 0}</span>`;
+      btn.onclick = () => {
+        saveData.climateId = c.id;
+        persistSave();
+        rebuildTerrain(c.id);
+        spawnWorldEntities();
+        renderMenuLists();
+        updateHud();
+        showToast(`تم الانتقال إلى مناخ ${c.name}`);
+      };
+      cList.appendChild(btn);
+    });
+
+    const chList = document.getElementById("characterList");
+    chList.innerHTML = "";
+    CHARACTERS.forEach(ch => {
+      const btn = document.createElement("button");
+      btn.className = "choice-btn" + (saveData.charId === ch.id ? " selected" : "");
+      btn.innerHTML = `■ ${ch.name}<span class="choice-sub">${ch.abilityName}: ${ch.abilityDesc}</span>`;
+      btn.onclick = () => {
+        saveData.charId = ch.id;
+        persistSave();
+        applyCharacterAppearance();
+        renderMenuLists();
+        showToast(`تم اختيار ${ch.name}`);
+      };
+      chList.appendChild(btn);
+    });
+
+    const muteBtn = document.getElementById("muteBtn");
+    muteBtn.textContent = saveData.muted ? "🔇 الصوت مكتوم" : "🔊 الصوت مفعل";
+    document.getElementById("volumeSlider").value = String(Math.round(saveData.volume * 100));
+    document.getElementById("volumeLabel").textContent = `${Math.round(saveData.volume * 100)}%`;
+  }
+
+  function renderAuthView() {
+    const loggedIn = Boolean(saveData.userEmail);
+    document.getElementById("loggedOutView").style.display = loggedIn ? "none" : "block";
+    document.getElementById("loggedInView").style.display = loggedIn ? "block" : "none";
+    document.getElementById("accountLabel").textContent = loggedIn ? saveData.userEmail.split("@")[0] : "الحساب";
+    if (loggedIn) {
+      document.getElementById("currentUserEmail").textContent = saveData.userEmail;
+    }
+  }
+
+  function renderAllPanels() {
+    renderMenuLists();
+    renderShop();
+    renderMissions();
+    renderBook();
+    renderAuthView();
+  }
+
+  function updateHud() {
+    const c = CLIMATES[saveData.climateId] || CLIMATES[0];
+    document.getElementById("scoreVal").textContent = String(state.score);
+    document.getElementById("coinsVal").textContent = String(saveData.coins);
+    document.getElementById("bestClimateVal").textContent = String(saveData.bestPerClimate[saveData.climateId] || 0);
+    document.getElementById("climateBadge").textContent = `${c.icon} ${c.name}`;
+    document.getElementById("weatherBadge").textContent = state.magnetTimer > 0 ? "🧲 مغناطيس نشط" : (state.slowmoTimer > 0 ? "⏳ تباطؤ الزمن" : `🌬️ ${c.weather}`);
+
+    const shieldEl = document.getElementById("shieldBadge");
+    shieldEl.style.display = state.hasShield ? "inline-block" : "none";
+
+    const comboEl = document.getElementById("comboBadge");
+    if (state.combo > 1) {
+      comboEl.style.display = "inline-block";
+      comboEl.className = "badge-soft" + (state.combo >= 4 ? " combo-hot" : "");
+      comboEl.textContent = `🔥 x${Math.min(5, 1 + Math.floor(state.combo / 3))} (${state.combo})`;
+    } else {
+      comboEl.style.display = "none";
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toastBox");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+  }
+
+  window.GameBridge = {
+    onAuthChanged(email) {
+      saveData.userEmail = email;
+      persistSave();
+      renderAuthView();
+    },
+    onRoomPlayersUpdated(code, players) {
+      document.getElementById("roomStatusText").textContent = `متصل بالغرفة: ${code}`;
+      const listEl = document.getElementById("roomPlayersList");
+      listEl.innerHTML = players
+        .sort((a, b) => (b.score || 0) - (a.score || 0))
+        .map(p => `<div style="padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">👤 <b>${p.name}</b> — النتيجة: <b>${p.score || 0}</b></div>`)
+        .join("");
+    },
+    showToast
+  };
+
+  function openModal(id) {
+    renderAllPanels();
+    document.getElementById(id).classList.add("open");
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  document.querySelectorAll("[data-close]").forEach(btn => {
+    btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
+  });
+  document.querySelectorAll(".modal-backdrop").forEach(bd => {
+    bd.addEventListener("click", (e) => {
+      if (e.target === bd) bd.classList.remove("open");
+    });
+  });
+
+  document.getElementById("menuBtn").addEventListener("click", () => openModal("menuModal"));
+  document.getElementById("shopBtn").addEventListener("click", () => openModal("shopModal"));
+  document.getElementById("roomsBtn").addEventListener("click", () => openModal("roomsModal"));
+  document.getElementById("missionsBtn").addEventListener("click", () => openModal("missionsModal"));
+  document.getElementById("bookBtn").addEventListener("click", () => openModal("bookModal"));
+  document.getElementById("accountBtn").addEventListener("click", () => openModal("accountModal"));
+  document.getElementById("playBtn").addEventListener("click", startNewRun);
+
+  document.getElementById("muteBtn").addEventListener("click", () => {
+    saveData.muted = !saveData.muted;
+    persistSave();
+    renderMenuLists();
+  });
+  document.getElementById("volumeSlider").addEventListener("input", (e) => {
+    saveData.volume = Number(e.target.value) / 100;
+    if (saveData.volume > 0) saveData.muted = false;
+    persistSave();
+    renderMenuLists();
+  });
+
+  function flipBookVisual() {
+    const card = document.getElementById("book3dCard");
+    card.classList.add("flipping");
+    setTimeout(() => card.classList.remove("flipping"), 320);
+  }
+  document.getElementById("bookPrevBtn").addEventListener("click", () => {
+    const pages = getBookPages();
+    saveData.bookPage = (saveData.bookPage - 1 + pages.length) % pages.length;
+    persistSave();
+    flipBookVisual();
+    renderBook();
+  });
+  document.getElementById("bookNextBtn").addEventListener("click", () => {
+    const pages = getBookPages();
+    saveData.bookPage = (saveData.bookPage + 1) % pages.length;
+    persistSave();
+    flipBookVisual();
+    renderBook();
+  });
+
+  async function handleRoomAction(isCreate) {
+    const name = document.getElementById("roomPlayerName").value.trim() || "لاعب";
+    const code = document.getElementById("roomCodeInput").value.trim();
+    if (!isCreate && !code) {
+      showToast("أدخل كود الغرفة للانضمام");
+      return;
+    }
+    const res = await window.FirebaseBridge?.joinOrCreateRoom(code, name, state.score);
+    if (res?.code) {
+      document.getElementById("roomCodeInput").value = res.code;
+      document.getElementById("leaveRoomBtn").style.display = "inline-block";
+      showToast(res.online ? `تم الاتصال بالغرفة ${res.code}` : `غرفة محلية ${res.code} جاهزة`);
+    }
+  }
+  document.getElementById("createRoomBtn").addEventListener("click", () => handleRoomAction(true));
+  document.getElementById("joinRoomBtn").addEventListener("click", () => handleRoomAction(false));
+  document.getElementById("leaveRoomBtn").addEventListener("click", () => {
+    window.FirebaseBridge?.leaveRoom();
+    document.getElementById("leaveRoomBtn").style.display = "none";
+    document.getElementById("roomStatusText").textContent = "تمت مغادرة الغرفة.";
+    document.getElementById("roomPlayersList").textContent = "لا يوجد لاعبون متصلون في غرفة حالياً.";
+  });
+
+  document.getElementById("sendCodeBtn").addEventListener("click", async () => {
+    const email = document.getElementById("authEmailInput").value.trim();
+    if (!email || !email.includes("@")) {
+      showToast("يرجى إدخال بريد إلكتروني صحيح");
+      return;
+    }
+    const statusEl = document.getElementById("authStatusMsg");
+    statusEl.textContent = "جاري الإرسال...";
+    try {
+      const res = await window.FirebaseBridge?.sendVerification(email);
+      statusEl.textContent = res?.message || "تم الإرسال.";
+    } catch (error) {
+      statusEl.textContent = error?.message || "تعذر إرسال رابط التحقق. تحقق من إعدادات Firebase.";
+    }
+  });
+
+
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    await window.FirebaseBridge?.logout();
+    showToast("تم تسجيل الخروج");
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    attachOrJumpAction();
+  }, { passive: false });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (state.mode === "playing") attachOrJumpAction();
+    }
+  }, { passive: false });
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  window.addEventListener("contextmenu", (e) => e.preventDefault());
+  window.addEventListener("dragstart", (e) => e.preventDefault());
+
+  // تهيئة أولية وتشغيل فوري جاهز للعب
+  applyCharacterAppearance();
+  rebuildTerrain(saveData.climateId);
+  spawnWorldEntities();
+  renderAllPanels();
+  updateHud();
+  startNewRun();
+
+  let lastTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    stepPhysics(dt);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
